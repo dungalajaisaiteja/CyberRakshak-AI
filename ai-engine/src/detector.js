@@ -22,6 +22,33 @@ function deduplicateStrings(items = []) {
   return unique;
 }
 
+function buildFallbackResponse(rules) {
+  const risk = calculateRisk(rules, null);
+  const indicators = deduplicateStrings(rules.map(item => item.name));
+  const isSuspicious = indicators.length > 0;
+
+  return {
+    ...risk,
+    categories: ["UNCERTAIN"],
+    is_suspicious: isSuspicious,
+    indicators,
+    evidence: [],
+    explanation: isSuspicious
+      ? "AI analysis is temporarily unavailable; risk was estimated from rule-based checks only."
+      : "AI analysis is temporarily unavailable and no rule-based red flags were found. Please retry shortly.",
+    language: "Unknown",
+    money_transferred: "UNKNOWN",
+    recommended_actions: isSuspicious
+      ? [
+          "Do not click links, share OTP/PIN details, or transfer money until verified.",
+          "Retry analysis shortly for a full AI assessment."
+        ]
+      : [
+          "Retry analysis shortly for a full AI assessment."
+        ]
+  };
+}
+
 export async function analyzeMessage(text) {
   if (!text || typeof text !== "string") {
     throw new Error("Valid message is required");
@@ -43,7 +70,13 @@ ${text}
 </UNTRUSTED_CONTENT>
 `;
 
-  const aiResult = await askGemini(prompt);
+  let aiResult;
+  try {
+    aiResult = await askGemini(prompt);
+  } catch (error) {
+    console.warn("Gemini unavailable, using rules-only fallback:", error.message);
+    return buildFallbackResponse(rules);
+  }
 
   const uniqueIndicators = deduplicateStrings([
     ...rules.map(item => item.name),
