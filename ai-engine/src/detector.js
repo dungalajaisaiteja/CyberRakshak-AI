@@ -3,6 +3,25 @@ import { SCAM_ANALYSIS_PROMPT } from "./prompts.js";
 import { detectRules } from "./rules.js";
 import { calculateRisk } from "./riskEngine.js";
 
+/**
+ * Deduplicates indicator strings case-insensitively while preserving first-seen text.
+ */
+function deduplicateStrings(items = []) {
+  const seen = new Set();
+  const unique = [];
+
+  for (const item of items) {
+    if (typeof item !== "string") continue;
+    const trimmed = item.trim();
+    const key = trimmed.toLowerCase();
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    unique.push(trimmed);
+  }
+
+  return unique;
+}
+
 export async function analyzeMessage(text) {
   if (!text || typeof text !== "string") {
     throw new Error("Valid message is required");
@@ -26,16 +45,14 @@ ${text}
 
   const aiResult = await askGemini(prompt);
 
-  const combinedIndicators = [
+  const uniqueIndicators = deduplicateStrings([
     ...rules.map(item => item.name),
     ...(Array.isArray(aiResult.indicators)
       ? aiResult.indicators
       : [])
-  ];
+  ]);
 
-  const uniqueIndicators = [...new Set(combinedIndicators)];
-
-  const risk = calculateRisk(rules);
+  const risk = calculateRisk(rules, aiResult);
 
   return {
     ...risk,
