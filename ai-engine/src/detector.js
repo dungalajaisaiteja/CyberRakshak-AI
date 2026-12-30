@@ -22,6 +22,14 @@ function deduplicateStrings(items = []) {
   return unique;
 }
 
+const VERIFIED_SOURCES = [
+  {
+    name: "National Cyber Crime Reporting Portal",
+    url: "https://cybercrime.gov.in",
+    helpline: "1930"
+  }
+];
+
 function buildFallbackResponse(rules) {
   const risk = calculateRisk(rules, null);
   const indicators = deduplicateStrings(rules.map(item => item.name));
@@ -45,7 +53,8 @@ function buildFallbackResponse(rules) {
         ]
       : [
           "Retry analysis shortly for a full AI assessment."
-        ]
+        ],
+    verified_sources: isSuspicious ? VERIFIED_SOURCES : []
   };
 }
 
@@ -87,15 +96,18 @@ ${text}
 
   const risk = calculateRisk(rules, aiResult);
 
+  const isSuspicious = Boolean(aiResult.is_suspicious);
+
   return {
     ...risk,
     categories: aiResult.categories || ["UNCERTAIN"],
-    is_suspicious: Boolean(aiResult.is_suspicious),
+    is_suspicious: isSuspicious,
     indicators: uniqueIndicators,
     evidence: aiResult.evidence || [],
     explanation: aiResult.explanation || "Insufficient evidence.",
     language: aiResult.language || "Unknown",
     money_transferred: aiResult.money_transferred || "UNKNOWN",
-    recommended_actions: aiResult.recommended_actions || []
+    recommended_actions: aiResult.recommended_actions || [],
+    verified_sources: isSuspicious ? VERIFIED_SOURCES : []
   };
 }

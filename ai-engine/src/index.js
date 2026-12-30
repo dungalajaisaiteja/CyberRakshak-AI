@@ -15,11 +15,11 @@ app.get("/health", (req, res) => {
   });
 });
 
-app.post("/analyze", async (req, res) => {
+async function handleAnalyze(req, res) {
   try {
-    const { text } = req.body;
+    const { text } = req.body ?? {};
 
-    if (!text || typeof text !== "string") {
+    if (!text || typeof text !== "string" || !text.trim()) {
       return res.status(400).json({
         error: "Please provide a valid message"
       });
@@ -28,7 +28,6 @@ app.post("/analyze", async (req, res) => {
     const result = await analyzeMessage(text);
 
     res.json(result);
-
   } catch (error) {
     console.error("Analysis error:", error.message);
 
@@ -36,7 +35,10 @@ app.post("/analyze", async (req, res) => {
       error: "Analysis failed. Please try again."
     });
   }
-});
+}
+
+app.post("/analyze", handleAnalyze);
+app.post("/api/analyze", handleAnalyze);
 
 const PORT = process.env.PORT || 4001;
 
